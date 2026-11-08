@@ -8,6 +8,7 @@ Output:
   reports/voice_lists/assignment.csv        sign, hy, en, participant, block, position, rank, defense, val_accuracy
   reports/voice_lists/participant_N.txt     text to copy into a messenger: instruction (hy) + the participant's blocks
   reports/voice_lists/block_NN.png          the same block as a picture for reading from a phone
+(the lists and pictures show only the Armenian word; assignment.csv keeps the sign and its English name)
   docs/VOICE_GUIDE.md                       the instruction in Armenian and Russian
 
 The assignment is made once and then kept (asl.voice): the import and the listening window rely on it.
@@ -52,8 +53,8 @@ HINT_HY = f"Կարդացեք հերթականությամբ, յուրաքանչ�
 # Picture (a phone screen, portrait). Colours: the app's palette (asl.app.theme).
 IMG_W, MARGIN = 1080, 44
 ROW_H, HEAD_H, FOOT_H = 92, 350, 40
-BG, BAND, INK, CAPTION, ACCENT, SUN = "#FFFFFF", "#F1ECFF", "#2A1460", "#6B5B9A", "#6B3FF2", "#FFD23F"
-HY_PX, EN_PX, NUM_PX = 54, 32, 38
+BG, BAND, INK, ACCENT, SUN = "#FFFFFF", "#F1ECFF", "#2A1460", "#6B3FF2", "#FFD23F"
+HY_PX, NUM_PX = 60, 38
 HY_FONT = config.FONTS_DIR / "NotoSansArmenian[wdth,wght].ttf"
 LATIN_FONT = config.FONTS_DIR / "Rubik[wght].ttf"
 
@@ -94,7 +95,7 @@ def participant_text(p: int, words: list, vocab: dict) -> str:
     out = [f"Участник {p}", "", instruction_text(*INSTRUCTION_HY)]
     for b in voice.participant_blocks(p):
         out += ["", f"Блок {voice.block_name(b)}"]
-        out += [f"{w.position}. {vocab[w.sign]['hy']} ({vocab[w.sign]['en']})" for w in voice.block_words(words, b)]
+        out += [f"{w.position}. {vocab[w.sign]['hy']}" for w in voice.block_words(words, b)]
     return "\n".join(out) + "\n"
 
 
@@ -130,7 +131,7 @@ def draw_block(p: int, block: int, words: list, vocab: dict, path: Path) -> None
     while d.textlength(HINT_HY, font=font(HY_FONT, hint_px, 500)) > IMG_W - 2 * MARGIN:
         hint_px -= 1  # the Armenian line is long: shrink it to the picture's width
     d.text((MARGIN, 270), HINT_HY, font=font(HY_FONT, hint_px, 500), fill="#CFC2FF")
-    f_num, f_hy, f_en = font(LATIN_FONT, NUM_PX, 700), font(HY_FONT, HY_PX, 600), font(LATIN_FONT, EN_PX, 400)
+    f_num, f_hy = font(LATIN_FONT, NUM_PX, 700), font(HY_FONT, HY_PX, 600)
     for i, w in enumerate(words):
         y = HEAD_H + i * ROW_H
         if i % 2 == 0:
@@ -138,7 +139,6 @@ def draw_block(p: int, block: int, words: list, vocab: dict, path: Path) -> None
         mid = y + ROW_H // 2
         d.text((MARGIN, mid), f"{w.position}.", font=f_num, fill=ACCENT, anchor="lm")
         d.text((MARGIN + 100, mid), vocab[w.sign]["hy"], font=f_hy, fill=INK, anchor="lm")
-        d.text((IMG_W - MARGIN, mid), vocab[w.sign]["en"], font=f_en, fill=CAPTION, anchor="rm")
     img.save(path, optimize=True)
 
 
