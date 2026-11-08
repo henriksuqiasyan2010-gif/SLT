@@ -199,6 +199,15 @@ AUDIO_TARGET_RMS_DB = -20.0  # loudness normalisation target (dBFS) ...
 AUDIO_PEAK_DB = -1.0  # ... without the peak going above this (dBFS)
 AUDIO_FRAME_S = 0.01  # window for the level used by the silence trim
 
+# --- Team voice recording (asl.voice, scripts/make_voice_lists.py) ---------------------------------
+VOICE_PARTICIPANTS = 5  # team members, each records on their own phone
+VOICE_BLOCKS_PER_PARTICIPANT = 2
+VOICE_BLOCK_SIZE = 25  # words per block (one block = one recording)
+VOICE_PAUSE_S = 2  # pause the speaker leaves after each word (the import cuts the recording at these pauses)
+VOICE_DIR = REPORTS_DIR / "voice_lists"
+VOICE_ASSIGNMENT_CSV = VOICE_DIR / "assignment.csv"  # sign, participant, block, position: made once, then fixed
+VOICE_INBOX_DIR = USER_DIR / "audio_inbox"  # recordings from the phones: block_01.m4a ... block_10.m4a
+
 # --- Interface design "Фиолетовый вечер" (asl.app.theme, Phase 7.5) ---------------------
 FONTS_DIR = ASSETS_DIR / "fonts"  # Rubik + Noto Sans Armenian (variable TTF, SIL OFL), loaded at start-up
 BRANDING_DIR = ASSETS_DIR / "branding"  # SLT logo / icon (made by asl.app.theme.save_branding)
