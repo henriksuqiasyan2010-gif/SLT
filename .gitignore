@@ -32,3 +32,6 @@ settings.json
 reports/compare/
 reports/**/*.onnx
 progress.json
+
+# Raw voice recordings from the team phones (scripts/import_voice.py reads them)
+audio_inbox/
