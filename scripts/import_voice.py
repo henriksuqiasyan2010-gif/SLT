@@ -4,6 +4,7 @@
     python scripts/import_voice.py --dry-run    # only cut and count, write nothing
     python scripts/import_voice.py --force      # import again files that were imported before
     python scripts/import_voice.py FILE ...     # only these files
+    python scripts/import_voice.py FILE --drop 26   # after listening: piece 26 is not a word (a remark, a cough)
 
 File names (any phone format: m4a, mp3, aac, ogg/opus, amr, 3gp, wav):
     block_03.m4a, "Nune Блок 3.m4a"            the whole block 03: 25 words read in the order of the list
@@ -11,7 +12,9 @@ File names (any phone format: m4a, mp3, aac, ogg/opus, amr, 3gp, wav):
 
 A block recording is cut at the pauses (asl.voice.find_words); the n-th piece becomes the n-th word of the
 block (reports/voice_lists/assignment.csv). If the number of pieces is not the number of words, nothing
-of that block is saved and the block is named in the report. Every saved word is trimmed and normalised
+of that block is saved and the report lists the pieces with their times, so the file can be listened to
+at the right place; if a piece turns out not to be a word, --drop N imports the block without it. Every
+saved word is trimmed and normalised
 (asl.audio.postprocess). Blocks can be imported one at a time, as they arrive.
 """
 
@@ -46,14 +49,27 @@ def save_word(word, samples, source: Path, manifest: dict, rerecord: dict, start
     return len(y) / RATE
 
 
-def import_block(f, words: list, vocab: dict, manifest: dict, rerecord: dict, dry_run: bool) -> tuple:
-    """(ok, message)"""
+def pieces_text(found: list, words: list, vocab: dict) -> str:
+    """The pieces with their times next to the words they would be, to know where to listen."""
+    lines = []
+    for i, (s, e) in enumerate(found):
+        gap = s - found[i - 1][1] if i else 0.0
+        word = vocab[words[i].sign]["hy"] if i < len(words) else "-"
+        lines.append(f"    piece {i + 1:2d}: {s:6.2f}-{e:6.2f} s (pause before {gap:.2f} s)  {word}")
+    return "\n".join(lines)
+
+
+def import_block(f, words: list, vocab: dict, manifest: dict, rerecord: dict, dry_run: bool,
+                 drop=()) -> tuple:
+    """(ok, message); drop: 1-based numbers of pieces that are not words (decided by listening)."""
     x = voice.decode(f.path, RATE)
     found = voice.find_words(x, RATE)
+    found = [p for i, p in enumerate(found, 1) if i not in set(drop)]
     if len(found) != len(words):
         return False, (f"REFUSED: {len(found)} pieces for {len(words)} words; nothing of block "
                        f"{voice.block_name(f.block)} was saved (a word skipped, repeated or said together "
-                       "with the next one; listen to the file)")
+                       "with the next one, or something said that is not in the list). Listen to the file; if "
+                       "a piece is not a word, import again with --drop N:\n" + pieces_text(found, words, vocab))
     agree = voice.length_agreement(found, [vocab[w.sign]["hy"] for w in words])
     note = f"length agreement {agree:.2f}"
     check = not agree >= config.VOICE_MIN_CORR
@@ -84,6 +100,8 @@ def main():
     ap.add_argument("--inbox", type=Path, default=config.VOICE_INBOX_DIR)
     ap.add_argument("--dry-run", action="store_true", help="cut and count only, write nothing")
     ap.add_argument("--force", action="store_true", help="import again files that were imported before")
+    ap.add_argument("--drop", type=int, nargs="+", default=[], metavar="N",
+                    help="with one block FILE: piece numbers that are not words (after listening)")
     args = ap.parse_args()
 
     vocab, words = load_vocab(), voice.load_assignment()
@@ -95,6 +113,8 @@ def main():
             (files.append(voice.InboxFile(p, *parsed)) if parsed else unknown.append(p.name))
     else:
         files, unknown = voice.inbox_files(args.inbox)
+    if args.drop and (len(files) != 1 or files[0].position):
+        ap.error("--drop needs exactly one block file")
     for name in unknown:
         print(f"SKIPPED {name}: no block number in the name (rename it, e.g. block_03.m4a)")
 
@@ -126,7 +146,7 @@ def main():
         participant = targets[0].participant
         try:
             if f.position == 0:
-                ok, msg = import_block(f, targets, vocab, manifest, rerecord, args.dry_run)
+                ok, msg = import_block(f, targets, vocab, manifest, rerecord, args.dry_run, args.drop)
             else:
                 ok, msg = import_word(f, targets[0], manifest, rerecord, args.dry_run)
         except ValueError as e:

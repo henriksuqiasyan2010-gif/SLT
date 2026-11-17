@@ -96,10 +96,10 @@ def test_parse_inbox_names():
 
 
 def test_inbox_files_only_audio(tmp_path):
-    for name in ("block_01.m4a", "notes.txt", "hello.mp3"):
+    for name in ("block_01.m4a", "notes.txt", "hello.mp3", "Harut Блок 9"):
         (tmp_path / name).write_bytes(b"")
     found, unknown = voice.inbox_files(tmp_path)
-    assert [(f.path.name, f.block, f.position) for f in found] == [("block_01.m4a", 1, 0)]
+    assert {(f.path.name, f.block, f.position) for f in found} == {("Harut Блок 9", 9, 0), ("block_01.m4a", 1, 0)}
     assert unknown == ["hello.mp3"]
 
 

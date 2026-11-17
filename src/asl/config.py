@@ -195,9 +195,9 @@ AUDIO_SENTENCE_GAP_S = 0.3  # silence between the words of a sentence
 AUDIO_SAMPLE_RATE = 44100  # recording (scripts/record_audio.py), mono 16-bit
 AUDIO_TRIM_DB = -40.0  # post-processing: leading/trailing audio quieter than peak + this is silence
 AUDIO_PAD_S = 0.05  # kept after the trimmed word
-# Kept before the first sound of a word (user, 2026-11-18: the starts sounded cut; was AUDIO_PAD_S). Real
+# Kept before the first sound of a word (user, 2026-11-18: the starts sounded cut; was AUDIO_PAD_S; +0.5 s, then 0.3). Real
 # audio where there is some, else silence, so Windows also has time to start the sound device.
-AUDIO_LEAD_S = AUDIO_PAD_S + 0.5
+AUDIO_LEAD_S = AUDIO_PAD_S + 0.3
 AUDIO_TARGET_RMS_DB = -20.0  # loudness normalisation target (dBFS) ...
 AUDIO_PEAK_DB = -1.0  # ... without the peak going above this (dBFS)
 AUDIO_FRAME_S = 0.01  # window for the level used by the silence trim

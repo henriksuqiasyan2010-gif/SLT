@@ -139,11 +139,12 @@ def parse_inbox_name(name: str):
 
 
 def inbox_files(folder=config.VOICE_INBOX_DIR) -> tuple:
-    """(recognised InboxFile list, names that name no block), audio formats only, sorted by name."""
+    """(recognised InboxFile list, names that name no block), sorted by name: audio formats and files
+    without an extension ("Harut Блок 9" from a messenger is an m4a)."""
     found, unknown = [], []
     for path in sorted(Path(folder).iterdir()) if Path(folder).exists() else []:
-        if path.suffix.lower() not in config.VOICE_FORMATS:
-            continue
+        if not path.is_file() or (path.suffix and path.suffix.lower() not in config.VOICE_FORMATS):
+            continue  # a file without an extension (saved from a messenger) is tried: ffmpeg reads the content
         parsed = parse_inbox_name(path.name)
         if parsed is None:
             unknown.append(path.name)
@@ -184,13 +185,17 @@ def find_words(samples, rate: int) -> list:
     edges = np.flatnonzero(np.diff(loud.astype(np.int8)))
     pieces = [[int(s), int(e)] for s, e in zip(edges[::2], edges[1::2])]
     f = config.VOICE_FRAME_S
-    merged = []
-    for s, e in pieces:
-        if merged and (s - merged[-1][1]) * f < config.VOICE_MERGE_GAP_S:
-            merged[-1][1] = e
-        else:
-            merged.append([s, e])
-    return [(s * f, e * f) for s, e in merged
+
+    def glue(items, gap_s):
+        out = []
+        for s, e in items:
+            if out and (s - out[-1][1]) * f < gap_s:
+                out[-1][1] = e
+            else:
+                out.append([s, e])
+        return out
+
+    return [(s * f, e * f) for s, e in glue(pieces, config.VOICE_MERGE_GAP_S)
             if (e - s) * f >= config.VOICE_MIN_WORD_S and db[s:e].max() >= peak + config.VOICE_MIN_PEAK_DB]
 
 
