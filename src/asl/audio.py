@@ -1,13 +1,16 @@
-"""Speaking the recognized words, without blocking the interface.
+"""Playing the recognized words in Armenian, recorded by the team, without blocking the interface.
 
-    player = AudioPlayer(vocab)
-    player.play_word("hello")                  # Armenian file if it exists, else English via pyttsx3
-    player.play_sentence(["hello", "please"])  # word by word, AUDIO_SENTENCE_GAP_S apart
+    player = AudioPlayer()
+    player.available("hello")                  # True if assets/audio/hy/hello.wav exists
+    player.play_word("hello")                  # nothing happens for a word without a recording
+    player.play_sentence(["hello", "please"])  # the words with a recording, AUDIO_SENTENCE_GAP_S apart
 
-Everything runs in one background thread fed by a queue; a new request replaces whatever was still
-waiting and stops the file being played. Armenian files: AUDIO_DIR/<sign>.wav (16-bit WAV, recorded
-with scripts/record_audio.py and cleaned by postprocess()). Playback and speech are injectable, so
-tests need no sound card.
+There is no synthetic voice (user, 2026-11: Armenian voices only); a word without a file is silent and
+the app disables its Speak button. Files: AUDIO_DIR/<sign>.wav (16-bit mono WAV, cut from the team's
+phone recordings by scripts/import_voice.py or recorded with scripts/record_audio.py, both cleaned by
+postprocess()). Everything plays in one background thread fed by a queue; a new request replaces
+whatever was still waiting and stops the file being played. Playback is injectable, so tests need no
+sound card.
 
 postprocess(): trim leading/trailing silence, normalise loudness (RMS target, peak limit), 16-bit WAV.
 """
@@ -44,26 +47,12 @@ def stop_wav() -> None:
     winsound.PlaySound(None, 0)
 
 
-def say_blocking(text: str) -> None:
-    """English text with pyttsx3 (SAPI5 needs COM initialised in this thread)."""
-    try:
-        import comtypes
-        comtypes.CoInitialize()
-    except (ImportError, OSError):
-        pass
-    import pyttsx3
-
-    engine = pyttsx3.init()
-    engine.say(text)
-    engine.runAndWait()
-
-
 class AudioPlayer:
-    def __init__(self, vocab: dict, root=config.AUDIO_DIR, play_wav=play_wav_blocking, say=say_blocking,
-                 stop=stop_wav, on_error=None, gap_s: float = config.AUDIO_SENTENCE_GAP_S):
-        """on_error(details) is called from the audio thread when a word cannot be played."""
-        self.vocab, self.root, self.gap_s = vocab, Path(root), gap_s
-        self._play_wav, self._say, self._stop, self.on_error = play_wav, say, stop, on_error
+    def __init__(self, root=config.AUDIO_DIR, play_wav=play_wav_blocking, stop=stop_wav, on_error=None,
+                 gap_s: float = config.AUDIO_SENTENCE_GAP_S):
+        """on_error(details) is called from the audio thread when a file cannot be played."""
+        self.root, self.gap_s = Path(root), gap_s
+        self._play_wav, self._stop, self.on_error = play_wav, stop, on_error
         self._queue = queue.Queue()
         self._generation = 0  # bumped by every request; older items are skipped
         self._lock = threading.Lock()
@@ -71,18 +60,21 @@ class AudioPlayer:
         self.idle.set()
         threading.Thread(target=self._run, daemon=True, name="audio").start()
 
-    def source(self, sign: str) -> tuple:
-        """("wav", path) if the Armenian file exists, else ("tts", English word)."""
-        path = audio_path(sign, self.root)
-        if path.exists():
-            return "wav", path
-        return "tts", self.vocab.get(sign, {}).get("en", sign)
+    def available(self, sign) -> bool:
+        return sign is not None and audio_path(sign, self.root).exists()
+
+    def recorded(self, signs) -> list:
+        """The signs that have a recording, in the given order."""
+        return [s for s in signs if self.available(s)]
 
     def play_word(self, sign: str) -> None:
         self.play_sentence([sign])
 
     def play_sentence(self, signs) -> None:
-        """Returns at once; replaces anything still being said."""
+        """Returns at once; replaces anything still playing. Words without a recording are skipped."""
+        paths = [audio_path(s, self.root) for s in self.recorded(signs)]
+        if not paths:
+            return
         with self._lock:
             self._generation += 1
             gen = self._generation
@@ -91,20 +83,21 @@ class AudioPlayer:
         except Exception:  # noqa: BLE001 - nothing playing / no sound device
             pass
         self.idle.clear()
-        self._queue.put((gen, [self.source(s) for s in signs]))
+        self._queue.put((gen, paths))
 
     def _run(self) -> None:
         while True:
-            gen, items = self._queue.get()
-            for i, (kind, what) in enumerate(items):
+            gen, paths = self._queue.get()
+            for i, path in enumerate(paths):
                 if gen != self._generation:
                     break
                 if i:
                     time.sleep(self.gap_s)
                 try:
-                    self._play_wav(what) if kind == "wav" else self._say(what)
+                    log.info("audio: %s", path.name)
+                    self._play_wav(path)
                 except Exception as e:  # noqa: BLE001 - no sound must never break the app
-                    log.exception("audio: cannot play %s %s", kind, what)
+                    log.exception("audio: cannot play %s", path)
                     if self.on_error:
                         self.on_error(f"{type(e).__name__}: {e}")
             if self._queue.empty():

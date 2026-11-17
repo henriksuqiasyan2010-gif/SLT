@@ -188,7 +188,7 @@ REFERENCE_PLAYER_FPS = 30  # redraws per second of the Learn-mode player
 LEARN_SPEEDS = (0.5, 1.0)
 
 # --- Audio (asl.audio, Phase 7) ---------------------------------------------------------
-# Armenian words are played from AUDIO_DIR/<sign>.wav; a missing file -> the English word via pyttsx3.
+# Armenian words are played from AUDIO_DIR/<sign>.wav; a word without a file is silent (no synthetic voice).
 AUDIO_DIR = ASSETS_DIR / "audio" / "hy"
 AUDIO_SCRIPT_CSV = REPORTS_DIR / "audio_script.csv"  # file name + Armenian word, for recording
 AUDIO_SENTENCE_GAP_S = 0.3  # silence between the words of a sentence
@@ -207,6 +207,21 @@ VOICE_PAUSE_S = 2  # pause the speaker leaves after each word (the import cuts t
 VOICE_DIR = REPORTS_DIR / "voice_lists"
 VOICE_ASSIGNMENT_CSV = VOICE_DIR / "assignment.csv"  # sign, participant, block, position: made once, then fixed
 VOICE_INBOX_DIR = USER_DIR / "audio_inbox"  # recordings from the phones: block_01.m4a ... block_10.m4a
+VOICE_RERECORD_CSV = VOICE_DIR / "rerecord.csv"  # words marked bad in the listening window
+VOICE_MANIFEST = AUDIO_DIR / "manifest.json"  # where each word's file came from (source file, block, position)
+VOICE_FORMATS = (".m4a", ".mp3", ".aac", ".ogg", ".opus", ".amr", ".3gp", ".wav", ".mp4", ".webm", ".flac")
+# Cutting a block recording into words (scripts/import_voice.py). Measured on the first six blocks: the
+# speakers left 0.5-1.4 s between words (not the 2 s asked for), clicks of 10-70 ms appear in the pauses,
+# the words last 0.37-1.9 s; two-word entries (toothbrush, have to) come out as one piece.
+VOICE_FRAME_S = 0.01  # loudness is measured in frames of this length ...
+VOICE_SMOOTH_S = 0.05  # ... averaged over this window
+VOICE_LEVEL = 0.3  # speech = louder than noise floor + this share of (peak - noise floor), in dB
+VOICE_FLOOR_PCT, VOICE_PEAK_PCT = 10, 99.5  # percentiles of the frame levels taken as noise floor and peak
+VOICE_MERGE_GAP_S = 0.15  # shorter silences are inside a word
+VOICE_MIN_WORD_S = 0.15  # shorter sounds are clicks
+VOICE_MIN_PEAK_DB = -25.0  # a word reaches at least the file's peak + this (quieter sounds are noise)
+VOICE_PAD_BEFORE_S, VOICE_PAD_AFTER_S = 0.15, 0.25  # kept around a word before the silence trim
+VOICE_MIN_CORR = 0.6  # duration vs letters of the block's words: below this the block is flagged for listening
 
 # --- Interface design "Фиолетовый вечер" (asl.app.theme, Phase 7.5) ---------------------
 FONTS_DIR = ASSETS_DIR / "fonts"  # Rubik + Noto Sans Armenian (variable TTF, SIL OFL), loaded at start-up

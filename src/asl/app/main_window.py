@@ -91,14 +91,14 @@ class MainWindow(QMainWindow):
         self.demo_timer.setSingleShot(True)
         self.demo_timer.timeout.connect(self.restart_demo)
         self._idle = None  # last record-button state: changed only when it changes (the buttons have shadows)
-        self.audio = audio if audio is not None else AudioPlayer(vocab, on_error=self.speech_failed.emit)
+        self.audio = audio if audio is not None else AudioPlayer(on_error=self.speech_failed.emit)
         self.speech_failed.connect(lambda d: self.statusBar().showMessage(tr("error_speech", details=d)))
 
         self.header = Header()
         self.video = VideoView()
-        self.panel = ResultPanel(vocab)
+        self.panel = ResultPanel(vocab, has_audio=self.audio.available)
         self.sentence = Sentence()
-        self.sentence_panel = SentencePanel(vocab, self.sentence)
+        self.sentence_panel = SentencePanel(vocab, self.sentence, has_audio=self.audio.available)
         self.learn_panel = LearnPanel(vocab, self.progress, self.references)
         self.stack = QStackedWidget()
         for page in (self.panel, self.sentence_panel, self.learn_panel):

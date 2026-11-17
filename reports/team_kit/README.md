@@ -100,8 +100,8 @@ Please quote them honestly:
 - Only the 250 signs of the dataset, not the whole of ASL. No fingerspelling, no facial grammar.
 - Signs that look alike are confused (*give/gift*, *goose/duck*, *dad/grandpa*).
 - Two-handed signs where the second hand is still may lose that hand (the second-hand rule).
-- Armenian words are shown as text; spoken output is English (Windows voice) until Armenian
-  recordings are added.
+- Speech is Armenian only, recorded by the team; a word without a recording is silent (its Speak
+  button is greyed out).
 
 ## Running the program
 

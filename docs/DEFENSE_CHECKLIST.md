@@ -22,7 +22,8 @@
 - [ ] Start `SLT.exe` and wait until the skeleton appears (about 5-10 s after the start).
 - [ ] The fps chip on the video shows **15 or more** (12 is still usable).
 - [ ] Interface language (HY / RU / EN, top right) as planned for the audience.
-- [ ] Sound on and loud enough: show one sign in Single word and press *Speak*.
+- [ ] Sound on and loud enough: start `SLT.exe --say sick` once (it plays the Armenian word), or press
+      *Speak* on a recognised word. *Speak* is greyed out for words without an Armenian recording.
 - [ ] An external camera instead of the built-in one: Settings → camera number (0, 1, ...).
 - [ ] One test sign in each mode.
 

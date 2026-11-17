@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from asl import config  # noqa: E402
 
 PACKAGES = ["mediapipe", "opencv-contrib-python", "numpy", "pandas", "pyarrow", "onnxruntime",
-            "PySide6", "pyttsx3", "kaggle", "matplotlib", "pillow", "pytest", "pytest-qt"]
+            "PySide6", "imageio-ffmpeg", "kaggle", "matplotlib", "pillow", "pytest", "pytest-qt"]
 
 
 def check_packages(lines):

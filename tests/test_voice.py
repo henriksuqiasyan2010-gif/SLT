@@ -61,3 +61,90 @@ def test_saved_assignment_covers_the_whole_vocabulary():
     words = voice.load_assignment()
     assert sorted(w.sign for w in words) == sorted(load_vocab())
     assert {w.block for w in words} == set(range(1, 11))
+
+
+# --- import of phone recordings ------------------------------------------------------------------
+import numpy as np  # noqa: E402
+
+from asl import audio  # noqa: E402
+
+RATE = 16000
+
+
+def synthetic_block(lengths, pause_s=0.8, click_every=3, seed=0):
+    """Tone bursts ("words") of the given lengths, pauses with faint noise and 10 ms clicks in some pauses."""
+    rng = np.random.default_rng(seed)
+    parts = [0.002 * rng.standard_normal(int(0.6 * RATE))]
+    for i, n in enumerate(lengths):
+        t = np.arange(int(n * RATE)) / RATE
+        parts.append(0.3 * np.sin(2 * np.pi * 180 * t) * np.hanning(len(t)) ** 0.3)
+        pause = 0.002 * rng.standard_normal(int(pause_s * RATE))
+        if i % click_every == 0:
+            pause[len(pause) // 2: len(pause) // 2 + int(0.01 * RATE)] += 0.5
+        parts.append(pause)
+    return np.concatenate(parts).astype(np.float32)
+
+
+def test_parse_inbox_names():
+    assert voice.parse_inbox_name("block_03.m4a") == (3, 0)
+    assert voice.parse_inbox_name("Nune Baboyan  Блок 3.m4a") == (3, 0)
+    assert voice.parse_inbox_name("Arshakyan Блок 5 (1).m4a") == (5, 0)  # "(1)" is a copy suffix, not a word
+    assert voice.parse_inbox_name("block_06_08.ogg") == (6, 8)
+    assert voice.parse_inbox_name("Блок 6 слово 8.m4a") == (6, 8)
+    assert voice.parse_inbox_name("բլոկ 10 բառ 25.amr") == (10, 25)
+    assert voice.parse_inbox_name("voice message.m4a") is None
+
+
+def test_inbox_files_only_audio(tmp_path):
+    for name in ("block_01.m4a", "notes.txt", "hello.mp3"):
+        (tmp_path / name).write_bytes(b"")
+    found, unknown = voice.inbox_files(tmp_path)
+    assert [(f.path.name, f.block, f.position) for f in found] == [("block_01.m4a", 1, 0)]
+    assert unknown == ["hello.mp3"]
+
+
+def test_find_words_ignores_clicks_and_counts_words():
+    lengths = [0.4 + 0.05 * (i % 7) for i in range(25)]
+    words = voice.find_words(synthetic_block(lengths), RATE)
+    assert len(words) == 25
+    durations = [e - s for s, e in words]
+    assert np.allclose(durations, lengths, atol=0.12)
+    assert voice.length_agreement(words, ["x" * int(n * 20) for n in lengths]) > 0.9
+
+
+def test_a_word_said_without_a_pause_changes_the_count():
+    x = synthetic_block([0.5] * 25)
+    gap_start = int((0.6 + 0.5) * RATE)  # the first pause
+    x[gap_start: gap_start + int(0.8 * RATE)] = 0.3  # filled: words 1 and 2 run together
+    assert len(voice.find_words(x, RATE)) == 24
+
+
+def test_cut_word_stays_between_its_neighbours():
+    words = [(1.0, 1.5), (1.7, 2.2), (3.0, 3.4)]
+    x = np.zeros(4 * RATE, dtype=np.float32)
+    piece = voice.cut_word(x, RATE, words, 1)
+    assert len(piece) / RATE == pytest.approx((2.2 + config.VOICE_PAD_AFTER_S) - (1.5 + 1.7) / 2, abs=0.01)
+
+
+def test_decode_reads_a_file_with_ffmpeg(tmp_path):
+    x = synthetic_block([0.5, 0.6, 0.7])
+    audio.write_wav(tmp_path / "block_01.wav", x, RATE)
+    y = voice.decode(tmp_path / "block_01.wav", RATE)
+    assert len(y) == len(x) and np.abs(y - x).max() < 1e-3
+    assert len(voice.find_words(y, RATE)) == 3
+    (tmp_path / "broken.m4a").write_bytes(b"not audio")
+    with pytest.raises(ValueError):
+        voice.decode(tmp_path / "broken.m4a", RATE)
+
+
+def test_rerecord_list_and_messenger_text(tmp_path):
+    rows = {"cow": {"sign": "cow", "hy": "կով", "participant": 3, "block": 6, "position": 8, "source": "a.m4a",
+                    "marked": "t"},
+            "hat": {"sign": "hat", "hy": "գլխարկ", "participant": 3, "block": 5, "position": 1, "source": "b.m4a",
+                    "marked": "t"}}
+    voice.save_rerecord(rows, tmp_path / "r.csv")
+    back = voice.load_rerecord(tmp_path / "r.csv")
+    assert set(back) == {"cow", "hat"} and back["cow"]["block"] == "6"
+    text = voice.rerecord_text(back)
+    assert text.splitlines()[0] == "Участник 3" and "Блок 05, 1. գլխարկ" in text and "Блок 06, 8. կով" in text
+    assert text.index("Блок 05") < text.index("Блок 06")

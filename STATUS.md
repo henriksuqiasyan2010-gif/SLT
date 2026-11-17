@@ -56,6 +56,8 @@
 - **Kaggle: nothing is running.** The latest outputs of `asl-preprocess` and `asl-augment-0..2` are FEATURES_VERSION 2 — rerun them before training a FEATURES_VERSION 1 model. `asl-src` holds version 1 code.
 - Open: the Learn-mode UI strings (learn_*, error_references) are not reviewed by the user yet (`reports/ui_strings.csv`); mom needs one more success in Learn mode; the recordings `recordings/dad_20261028_*` were signed with the wrong technique (dad is fine in Learn mode now).
 
+- **Armenian voice (2026-11-18):** 125 of 250 words recorded by the team (blocks 01-04, 06); block 05 refused at import (26 pieces for 25 words: listen around 21-23 s, ask for a new take or the words after ~12); block 06 imported but flagged "check" (listen to words 7-12 first in `scripts/review_voice.py`); blocks 07-10 not received. English voice / pyttsx3 removed. Recordings not committed (public repo): the user decides.
+
 ## Ideas for later
 
 - **Two-handed signs:** the team records 5-10 two-handed words (several takes each, our camera), and the model is fine-tuned on them together with the dataset. Then soften the second-hand rule: drop the second hand only if it is **still** (path below a threshold), not simply the one that moves less, so real two-handed signs keep both hands.

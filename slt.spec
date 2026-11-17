@@ -23,7 +23,8 @@ datas += collect_data_files("mediapipe", subdir="modules")
 
 # Imported by nothing the app uses, or only by the training / analysis code
 excludes = ["jax", "jaxlib", "pandas", "pyarrow", "scipy", "tkinter", "pytest", "pytestqt", "kaggle", "IPython",
-            "torch", "tensorflow", "sentencepiece", "PySide6.QtWebEngineCore", "PySide6.QtMultimedia"]
+            "torch", "tensorflow", "sentencepiece", "PySide6.QtWebEngineCore", "PySide6.QtMultimedia",
+            "pyttsx3", "comtypes", "imageio_ffmpeg"]  # no synthetic voice; ffmpeg only imports the team's recordings
 
 version = tuple(int(x) for x in config.APP_VERSION.split(".")) + (0,)
 version_info = VSVersionInfo(

@@ -17,6 +17,7 @@ from asl.app.pipeline import PredictionLog
 from asl.app.progress import Progress
 from asl.app.settings import AppSettings
 from asl.app.settings_dialog import SettingsDialog
+from asl.audio import AudioPlayer, write_wav
 from asl.capture import CameraError, LiveSource, RecordedSource
 from asl.vocab import load_vocab
 
@@ -56,12 +57,24 @@ def recording():
     return files[0]
 
 
+class SilentAudio(AudioPlayer):
+    """Recordings in a temporary folder (only `hello` and `hat` have one); nothing is really played."""
+
+    def __init__(self, root):
+        root.mkdir(exist_ok=True)
+        for sign in ("hello", "hat"):
+            write_wav(root / f"{sign}.wav", np.zeros(100), 16000)
+        self.played = []
+        super().__init__(root=root, play_wav=lambda path: self.played.append(path.stem), stop=lambda: None)
+
+
 @pytest.fixture
 def make_window(qtbot, tmp_path):
     windows = []
 
     def make(source_factory, model=FakeModel(), settings=None, start=True):
         w = MainWindow(settings or AppSettings(sound=False), model, load_vocab(), source_factory=source_factory,
+                       audio=SilentAudio(tmp_path / "audio"),
                        settings_path=tmp_path / "settings.json",
                        prediction_log=PredictionLog(tmp_path / "predictions.csv", tmp_path / "attempts"),
                        fps_log_path=tmp_path / "fps.csv", start=start,
@@ -201,6 +214,30 @@ def test_replace_last_word_from_its_alternatives(qtbot, make_window, recording, 
     assert rows[0]["predicted"] == "hello" and rows[0]["corrected_to"] == "hat"
     w.sentence_panel.btn_delete.click()
     assert w.sentence.signs() == [] and not w.sentence_panel.btn_clear.isEnabled()
+
+
+def test_speak_buttons_need_an_armenian_recording(make_window):
+    from asl.app.pipeline import Prediction
+    from asl.app.sentence import Word
+
+    w = make_window(None, start=False)
+
+    def pred(sign):
+        return Prediction(top=[(sign, 0.9)], accepted=True, threshold=0.4, n_frames=30, fps=15.0, duration_s=2.0,
+                          kept_s=1.5, hand_share=1.0)
+
+    w.panel.show_prediction(pred("hello"))  # hello.wav exists
+    assert w.panel.btn_speak.isEnabled()
+    w.panel.show_prediction(pred("cowboy"))  # no recording: Speak is disabled
+    assert not w.panel.btn_speak.isEnabled()
+    w.sentence.words = [Word("cowboy", 0.9, [("cowboy", 0.9)], 0.0)]
+    w.sentence_panel.refresh()
+    assert not w.sentence_panel.btn_speak.isEnabled() and w.sentence_panel.btn_copy.isEnabled()
+    w.sentence.words.append(Word("hat", 0.8, [("hat", 0.8)], 2.0))
+    w.sentence_panel.refresh()
+    assert w.sentence_panel.btn_speak.isEnabled()
+    w.sentence_speak()
+    assert w.audio.idle.wait(5) and w.audio.played == ["hat"]  # only the recorded word is spoken
 
 
 def select_learn(qtbot, w, sign):

@@ -1,10 +1,10 @@
-"""Armenian audio check (Phase 7).
+"""Armenian audio check.
 
     python scripts/check_audio.py              # how many signs have an Armenian file, which are missing / broken
     python scripts/check_audio.py --all        # list every missing sign
-    python scripts/check_audio.py --play 20    # play 20 random words as the app does (file or English fallback)
+    python scripts/check_audio.py --play 20    # play 20 random recorded words as the app does
 
-Files: assets/audio/hy/<sign>.wav (16-bit mono WAV), recorded with scripts/record_audio.py.
+Files: assets/audio/hy/<sign>.wav (16-bit mono WAV), from scripts/import_voice.py or scripts/record_audio.py.
 """
 
 import argparse
@@ -32,7 +32,7 @@ def main():
     present = [s for s in sorted(vocab) if s not in missing]
     broken = {s: problem for s in present if (problem := audio.check_file(audio.audio_path(s)))}
     print(f"Armenian audio: {len(present)} of {len(vocab)} signs have a file in {config.AUDIO_DIR}")
-    print(f"missing: {len(missing)}" + (" (the app speaks the English word for them)" if missing else ""))
+    print(f"missing: {len(missing)}" + (" (silent in the app: their Speak button is disabled)" if missing else ""))
     shown = missing if args.all else missing[:SHOW_MISSING]
     if shown:
         print("  " + ", ".join(shown) + (" ..." if len(shown) < len(missing) else ""))
@@ -41,10 +41,9 @@ def main():
 
     if args.play:
         rng = random.Random(args.seed)
-        player = audio.AudioPlayer(vocab, on_error=lambda d: print(f"  ERROR: {d}"))
-        for sign in rng.sample(sorted(vocab), min(args.play, len(vocab))):
-            kind, _ = player.source(sign)
-            print(f"  {sign:12s} {vocab[sign]['hy']:20s} {'Armenian file' if kind == 'wav' else 'English (pyttsx3)'}")
+        player = audio.AudioPlayer(on_error=lambda d: print(f"  ERROR: {d}"))
+        for sign in rng.sample(present, min(args.play, len(present))):
+            print(f"  {sign:12s} {vocab[sign]['hy']}")
             player.play_word(sign)
             player.idle.wait(PLAY_TIMEOUT_S)
     return 1 if broken else 0

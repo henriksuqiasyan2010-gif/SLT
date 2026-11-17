@@ -3,6 +3,7 @@
     python -m asl.app --recording recordings/hello_x.npy     replay a recording in a loop instead of the camera
     python -m asl.app --quit-after 330 --auto-record 20      FPS measurement: press Record every 20 s, quit after 330 s
     python -m asl.app --demo 1                               start in demo mode (session 1 of assets/demo, no camera)
+    python -m asl.app --say hello                            sound check: play the Armenian recording of a sign
 """
 
 import argparse
@@ -36,7 +37,6 @@ def setup_logging() -> None:
         sys.stderr = sys.stderr or console
     logging.basicConfig(filename=config.APP_LOG, level=logging.INFO, encoding="utf-8",
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    logging.getLogger("comtypes").setLevel(logging.WARNING)  # pyttsx3 / SAPI5 logs every COM cache lookup
 
 
 def set_taskbar_identity() -> None:
@@ -59,6 +59,7 @@ def main(argv=None) -> int:
     ap.add_argument("--auto-record", type=float, default=0,
                     help="press Record every N seconds (measurements; logged to logs/predictions_auto.csv)")
     ap.add_argument("--demo", type=int, default=0, help="start in demo mode: replay session N of assets/demo")
+    ap.add_argument("--say", metavar="SIGN", help="sound check: play the Armenian recording of SIGN after the start")
     args = ap.parse_args(argv)
 
     setup_logging()
@@ -103,6 +104,12 @@ def main(argv=None) -> int:
     sys.excepthook = excepthook
     window.resize(config.CAMERA_WIDTH * 2, int(config.CAMERA_HEIGHT * 1.4))
     window.show()
+    log.info("audio: %d of %d signs have an Armenian recording", len(window.audio.recorded(vocab)), len(vocab))
+    if args.say:
+        if window.audio.available(args.say):
+            window.audio.play_word(args.say)
+        else:
+            log.warning("audio: no recording for %r", args.say)
     if args.demo:  # the camera is never opened
         if 0 < args.demo <= len(window.demo_sessions):
             window.start_demo(window.demo_sessions[args.demo - 1])

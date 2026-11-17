@@ -1,6 +1,7 @@
-"""Record the Armenian word for every sign (Phase 7, option a: recorded voice). Not used yet:
-the team decides later whether Armenian audio is needed.
+"""Record Armenian words on the laptop's microphone: the words marked bad in the listening window
+(scripts/review_voice.py), the words nobody recorded yet, or any word.
 
+    python scripts/record_audio.py --rerecord      # the words marked for re-recording, in block order
     python scripts/record_audio.py                 # the signs without a file, alphabetical
     python scripts/record_audio.py --all           # every sign (re-record)
     python scripts/record_audio.py --start hello   # begin at a sign
@@ -10,7 +11,8 @@ A window shows the Armenian word (with en and ru). Keys:
     P       play the saved file          Enter / Right   next word
     Left    previous word                Esc             quit
 Each take is saved as assets/audio/hy/<sign>.wav and post-processed at once (silence trimmed,
-loudness normalised); recording again overwrites it. Also writes reports/audio_script.csv.
+loudness normalised); recording again overwrites it. A saved take leaves the re-record list and is noted
+in assets/audio/hy/manifest.json (source "laptop"). Also writes reports/audio_script.csv.
 """
 
 import argparse
@@ -25,7 +27,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget  # noqa
 
 import numpy as np  # noqa: E402
 
-from asl import audio, config  # noqa: E402
+from asl import audio, config, voice  # noqa: E402
 from asl.app import theme  # noqa: E402
 from asl.vocab import load_vocab  # noqa: E402
 
@@ -33,11 +35,25 @@ WORD_POINT_SIZE = 48
 HELP = "Space: record / stop    P: play    Enter / →: next    ←: previous    Esc: quit"
 
 
+def note_laptop_take(sign: str, path: Path) -> None:
+    """The word now comes from the laptop: manifest entry, and off the re-record list."""
+    word = {w.sign: w for w in voice.load_assignment()}.get(sign) if config.VOICE_ASSIGNMENT_CSV.exists() else None
+    if word is None:
+        return
+    manifest = voice.load_manifest()
+    manifest[sign] = {**voice.manifest_entry(path, word), "source": "laptop"}
+    voice.save_manifest(manifest)
+    rerecord = voice.load_rerecord()
+    if rerecord.pop(sign, None) is not None:
+        voice.save_rerecord(rerecord)
+        (config.VOICE_DIR / "rerecord.txt").write_text(voice.rerecord_text(rerecord), encoding="utf-8-sig")
+
+
 class Recorder(QWidget):
     def __init__(self, vocab: dict, signs: list):
         super().__init__()
         self.vocab, self.signs, self.i = vocab, signs, 0
-        self.player = audio.AudioPlayer(vocab)
+        self.player = audio.AudioPlayer()
         self.source = self.device = None
         self.buffer = bytearray()
         self.word, self.info, self.status = QLabel(), QLabel(), QLabel()
@@ -109,6 +125,7 @@ class Recorder(QWidget):
         path.parent.mkdir(parents=True, exist_ok=True)
         audio.write_wav(path, samples, config.AUDIO_SAMPLE_RATE)
         info = audio.postprocess_file(path)
+        note_laptop_take(self.sign, path)
         self.show_word(f"{info['before_s']} s recorded -> {info['after_s']} s after trimming, "
                        f"level {info['rms_db']} dB")
 
@@ -116,16 +133,21 @@ class Recorder(QWidget):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--all", action="store_true", help="every sign, also those already recorded")
+    ap.add_argument("--rerecord", action="store_true", help="the words marked bad in scripts/review_voice.py")
     ap.add_argument("--start", help="begin at this sign")
     args = ap.parse_args()
     vocab = load_vocab()
     n = audio.write_audio_script(vocab)
     print(f"{n} words -> {config.AUDIO_SCRIPT_CSV}")
-    signs = sorted(vocab) if args.all else audio.missing_signs(vocab)
+    if args.rerecord:
+        signs = list(voice.load_rerecord())  # in block order
+    else:
+        signs = sorted(vocab) if args.all else audio.missing_signs(vocab)
     if args.start:
         signs = [s for s in signs if s >= args.start]
     if not signs:
-        print("every sign already has a file (use --all to record again)")
+        print("nothing to record" + (" (the re-record list is empty)" if args.rerecord
+                                      else ": every sign already has a file (use --all to record again)"))
         return 0
     app = QApplication(sys.argv[:1])
     theme.apply(app)

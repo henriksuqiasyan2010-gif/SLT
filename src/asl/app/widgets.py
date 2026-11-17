@@ -293,9 +293,10 @@ class ResultPanel(QWidget):
     """Result card (status chip, the word, HY / RU translations, confidence bar), the other guesses,
     Record sign (sun) and Speak (glass)."""
 
-    def __init__(self, vocab: dict, parent=None):
+    def __init__(self, vocab: dict, has_audio=lambda sign: False, parent=None):
+        """has_audio(sign) -> True if the word has an Armenian recording (Speak is disabled without one)."""
         super().__init__(parent)
-        self.vocab = vocab
+        self.vocab, self.has_audio = vocab, has_audio
         self.prediction = None
         self.card = Card(spacing=14)
         self.status = chip("", "success")
@@ -376,7 +377,7 @@ class ResultPanel(QWidget):
     def refresh(self) -> None:
         pred = self.prediction
         has = pred is not None and bool(pred.top)
-        self.btn_speak.setEnabled(bool(pred and pred.accepted))
+        self.btn_speak.setEnabled(bool(pred and pred.accepted and self.has_audio(pred.top[0][0])))
         self.status.setVisible(pred is not None)
         for w in (self.word, self.trans, self.conf_label, self.conf_value, self.conf_bar):
             w.setVisible(has)
@@ -435,9 +436,10 @@ class SentencePanel(QWidget):
     Clear / Speak / Copy, the manual Record button and the "each word with the button" box. It draws
     an asl.app.sentence.Sentence; the main window changes it."""
 
-    def __init__(self, vocab: dict, sentence, parent=None):
+    def __init__(self, vocab: dict, sentence, has_audio=lambda sign: False, parent=None):
+        """has_audio(sign) -> True if the word has an Armenian recording; Speak needs at least one."""
         super().__init__(parent)
-        self.vocab, self.sentence = vocab, sentence
+        self.vocab, self.sentence, self.has_audio = vocab, sentence, has_audio
         self.word_lang = "en"
         self.status_key = None
         self.card = Card(spacing=14)
@@ -552,6 +554,7 @@ class SentencePanel(QWidget):
                 b.setVisible(True)
             else:
                 b.setVisible(False)
-        for b in (self.btn_delete, self.btn_clear, self.btn_speak, self.btn_copy):
+        for b in (self.btn_delete, self.btn_clear, self.btn_copy):
             b.setEnabled(bool(words))
+        self.btn_speak.setEnabled(any(self.has_audio(w.sign) for w in words))  # only recorded words are spoken
         self.btn_record.setVisible(self.manual.isChecked())

@@ -1,3 +1,6 @@
+"""Armenian recordings only: playback in a background thread, words without a file are silent;
+post-processing of recorded words; the recording plan."""
+
 import threading
 import time
 
@@ -6,12 +9,11 @@ import pytest
 
 from asl import audio, config
 
-VOCAB = {"hello": {"en": "hello", "hy": "բարև", "ru": "привет"}, "please": {"en": "please", "hy": "x", "ru": "y"}}
 WAIT_S = 5
 
 
 class Fake:
-    """Records what would be played; each item takes `delay` seconds."""
+    """Records what would be played; each file takes `delay` seconds."""
 
     def __init__(self, delay=0.0):
         self.calls, self.delay, self.stops = [], delay, 0
@@ -20,33 +22,28 @@ class Fake:
     def play_wav(self, path):
         time.sleep(self.delay)
         with self.lock:
-            self.calls.append(("wav", path.name, time.perf_counter()))
-
-    def say(self, text):
-        time.sleep(self.delay)
-        with self.lock:
-            self.calls.append(("tts", text, time.perf_counter()))
+            self.calls.append((path.stem, time.perf_counter()))
 
     def stop(self):
         self.stops += 1
 
 
-def player(tmp_path, fake, **kw):
-    return audio.AudioPlayer(VOCAB, root=tmp_path, play_wav=fake.play_wav, say=fake.say, stop=fake.stop, **kw)
+def player(tmp_path, fake, signs=("hello", "please"), **kw):
+    for s in signs:
+        audio.write_wav(tmp_path / f"{s}.wav", np.zeros(100), 16000)
+    return audio.AudioPlayer(root=tmp_path, play_wav=fake.play_wav, stop=fake.stop, **kw)
 
 
-def test_armenian_file_if_present_else_english(tmp_path):
-    audio.write_wav(tmp_path / "hello.wav", np.zeros(100), 16000)
+def test_only_words_with_a_recording_are_played(tmp_path):
     fake = Fake()
-    p = player(tmp_path, fake)
-    assert p.source("hello") == ("wav", tmp_path / "hello.wav")
-    assert p.source("please") == ("tts", "please")
-    assert p.source("unknown") == ("tts", "unknown")
-    p.play_word("hello")
+    p = player(tmp_path, fake, signs=("hello",))
+    assert p.available("hello") and not p.available("please") and not p.available(None)
+    assert p.recorded(["please", "hello", "x"]) == ["hello"]
+    p.play_word("please")  # no file: nothing at all, not even a stop of what is playing
+    assert p.idle.is_set() and fake.stops == 0
+    p.play_sentence(["please", "hello"])
     assert p.idle.wait(WAIT_S)
-    p.play_word("please")
-    assert p.idle.wait(WAIT_S)
-    assert [(k, w) for k, w, _ in fake.calls] == [("wav", "hello.wav"), ("tts", "please")]
+    assert [w for w, _ in fake.calls] == ["hello"]
 
 
 def test_does_not_block_and_sentence_has_gaps(tmp_path):
@@ -56,7 +53,7 @@ def test_does_not_block_and_sentence_has_gaps(tmp_path):
     p.play_sentence(["hello", "please"])
     assert time.perf_counter() - t0 < 0.05  # returns at once, the UI thread is free
     assert p.idle.wait(WAIT_S)
-    (_, w1, t1), (_, w2, t2) = fake.calls
+    (w1, t1), (w2, t2) = fake.calls
     assert (w1, w2) == ("hello", "please") and t2 - t1 >= 0.3 + 0.2 - 0.02  # gap + the second word
 
 
@@ -67,7 +64,7 @@ def test_new_request_replaces_the_old_one(tmp_path):
     time.sleep(0.1)
     p.play_word("please")
     assert p.idle.wait(WAIT_S)
-    words = [w for _, w, _ in fake.calls]
+    words = [w for w, _ in fake.calls]
     assert words[-1] == "please" and len(words) <= 3  # the rest of the old sentence was dropped
     assert fake.stops >= 2  # a playing file is stopped by every new request
 
@@ -75,12 +72,13 @@ def test_new_request_replaces_the_old_one(tmp_path):
 def test_errors_are_reported_not_raised(tmp_path):
     errors = []
 
-    def broken(text):
-        raise RuntimeError("no voice")
+    def broken(path):
+        raise RuntimeError("no sound device")
 
-    p = audio.AudioPlayer(VOCAB, root=tmp_path, say=broken, stop=lambda: None, on_error=errors.append)
+    audio.write_wav(tmp_path / "hello.wav", np.zeros(100), 16000)
+    p = audio.AudioPlayer(root=tmp_path, play_wav=broken, stop=lambda: None, on_error=errors.append)
     p.play_word("hello")
-    assert p.idle.wait(WAIT_S) and "no voice" in errors[0]
+    assert p.idle.wait(WAIT_S) and "no sound device" in errors[0]
 
 
 def test_postprocess_trims_silence_and_normalises(tmp_path):
