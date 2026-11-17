@@ -120,10 +120,14 @@ def test_a_word_said_without_a_pause_changes_the_count():
 
 
 def test_cut_word_stays_between_its_neighbours():
-    words = [(1.0, 1.5), (1.7, 2.2), (3.0, 3.4)]
-    x = np.zeros(4 * RATE, dtype=np.float32)
+    words = [(1.0, 1.5), (1.7, 2.2), (4.0, 4.4)]
+    x = np.zeros(5 * RATE, dtype=np.float32)
+    # a short pause: the previous word keeps up to 1.5 + pad after (past 1.7), so the piece starts at the
+    # word itself (postprocess adds the lead as silence) and ends at its own pad after
     piece = voice.cut_word(x, RATE, words, 1)
-    assert len(piece) / RATE == pytest.approx((2.2 + config.VOICE_PAD_AFTER_S) - (1.5 + 1.7) / 2, abs=0.01)
+    assert len(piece) / RATE == pytest.approx(0.5 + config.VOICE_PAD_AFTER_S, abs=0.01)
+    third = voice.cut_word(x, RATE, words, 2)  # a long pause: the whole VOICE_PAD_BEFORE_S
+    assert len(third) / RATE == pytest.approx(0.4 + config.VOICE_PAD_BEFORE_S + config.VOICE_PAD_AFTER_S, abs=0.01)
 
 
 def test_decode_reads_a_file_with_ffmpeg(tmp_path):

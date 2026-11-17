@@ -195,9 +195,11 @@ def find_words(samples, rate: int) -> list:
 
 
 def cut_word(samples, rate: int, words: list, i: int) -> np.ndarray:
-    """Word i with VOICE_PAD_BEFORE_S / VOICE_PAD_AFTER_S around it, never reaching into its neighbours."""
+    """Word i with VOICE_PAD_BEFORE_S / VOICE_PAD_AFTER_S around it, never reaching into its neighbours:
+    before it at most up to where the previous word's own piece ends (its end + VOICE_PAD_AFTER_S)."""
     start, end = words[i]
-    lo = max(start - config.VOICE_PAD_BEFORE_S, (words[i - 1][1] + start) / 2 if i else 0.0)
+    prev_end = words[i - 1][1] + config.VOICE_PAD_AFTER_S if i else 0.0
+    lo = max(start - config.VOICE_PAD_BEFORE_S, min(prev_end, start))
     hi = min(end + config.VOICE_PAD_AFTER_S, (end + words[i + 1][0]) / 2 if i + 1 < len(words) else len(samples) / rate)
     return np.asarray(samples[int(lo * rate): int(hi * rate)], dtype=np.float32)
 

@@ -131,16 +131,20 @@ def db(x: float) -> float:
 
 
 def postprocess(samples, rate: int):
-    """Trim silence (frames quieter than peak + AUDIO_TRIM_DB, AUDIO_PAD_S kept), then scale to the
-    RMS target without letting the peak exceed AUDIO_PEAK_DB. Returns the new samples."""
+    """Trim silence (frames quieter than peak + AUDIO_TRIM_DB), keeping AUDIO_LEAD_S before the first sound
+    (silence is added if the recording has less) and AUDIO_PAD_S after the last one; then scale to the RMS
+    target without letting the peak exceed AUDIO_PEAK_DB. Returns the new samples."""
     x = np.asarray(samples, dtype=np.float32)
     if len(x) == 0 or np.abs(x).max() == 0:
         return x
     n = max(1, int(rate * config.AUDIO_FRAME_S))
     frames = np.abs(x[: len(x) // n * n].reshape(-1, n)).max(axis=1)
     loud = np.flatnonzero(frames >= np.abs(x).max() * 10 ** (config.AUDIO_TRIM_DB / 20))
-    pad = int(rate * config.AUDIO_PAD_S)
-    x = x[max(0, loud[0] * n - pad): min(len(x), (loud[-1] + 1) * n + pad)]
+    lead, pad = int(rate * config.AUDIO_LEAD_S), int(rate * config.AUDIO_PAD_S)
+    first = loud[0] * n
+    x = x[max(0, first - lead): min(len(x), (loud[-1] + 1) * n + pad)]
+    if first < lead:  # not enough recording before the word: the rest of the lead is silence
+        x = np.concatenate([np.zeros(lead - first, dtype=np.float32), x])
     rms = float(np.sqrt(np.mean(x ** 2)))
     gain = min(10 ** (config.AUDIO_TARGET_RMS_DB / 20) / max(rms, 1e-12),
                10 ** (config.AUDIO_PEAK_DB / 20) / float(np.abs(x).max()))

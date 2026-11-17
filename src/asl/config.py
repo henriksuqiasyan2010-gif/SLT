@@ -194,7 +194,10 @@ AUDIO_SCRIPT_CSV = REPORTS_DIR / "audio_script.csv"  # file name + Armenian word
 AUDIO_SENTENCE_GAP_S = 0.3  # silence between the words of a sentence
 AUDIO_SAMPLE_RATE = 44100  # recording (scripts/record_audio.py), mono 16-bit
 AUDIO_TRIM_DB = -40.0  # post-processing: leading/trailing audio quieter than peak + this is silence
-AUDIO_PAD_S = 0.05  # kept around the trimmed word
+AUDIO_PAD_S = 0.05  # kept after the trimmed word
+# Kept before the first sound of a word (user, 2026-11-18: the starts sounded cut; was AUDIO_PAD_S). Real
+# audio where there is some, else silence, so Windows also has time to start the sound device.
+AUDIO_LEAD_S = AUDIO_PAD_S + 0.5
 AUDIO_TARGET_RMS_DB = -20.0  # loudness normalisation target (dBFS) ...
 AUDIO_PEAK_DB = -1.0  # ... without the peak going above this (dBFS)
 AUDIO_FRAME_S = 0.01  # window for the level used by the silence trim
@@ -220,7 +223,10 @@ VOICE_FLOOR_PCT, VOICE_PEAK_PCT = 10, 99.5  # percentiles of the frame levels ta
 VOICE_MERGE_GAP_S = 0.15  # shorter silences are inside a word
 VOICE_MIN_WORD_S = 0.15  # shorter sounds are clicks
 VOICE_MIN_PEAK_DB = -25.0  # a word reaches at least the file's peak + this (quieter sounds are noise)
-VOICE_PAD_BEFORE_S, VOICE_PAD_AFTER_S = 0.15, 0.25  # kept around a word before the silence trim
+# Kept around a word when it is cut out of a block: before it as much as AUDIO_LEAD_S needs (+ 0.1 s for the
+# trim), but never what the previous word keeps after it (its end + VOICE_PAD_AFTER_S)
+VOICE_PAD_AFTER_S = 0.25
+VOICE_PAD_BEFORE_S = AUDIO_LEAD_S + 0.1
 VOICE_MIN_CORR = 0.6  # duration vs letters of the block's words: below this the block is flagged for listening
 
 # --- Interface design "Фиолетовый вечер" (asl.app.theme, Phase 7.5) ---------------------

@@ -91,7 +91,11 @@ def test_postprocess_trims_silence_and_normalises(tmp_path):
     info = audio.postprocess_file(tmp_path / "w.wav")
     y, r = audio.read_wav(tmp_path / "w.wav")
     assert r == rate and info["before_s"] == pytest.approx(2.4, abs=0.01)
-    assert 0.4 <= info["after_s"] <= 0.4 + 2 * config.AUDIO_PAD_S + 0.03
+    assert 0.4 + config.AUDIO_LEAD_S - 0.02 <= info["after_s"] <= 0.4 + config.AUDIO_LEAD_S + config.AUDIO_PAD_S + 0.03
+    y_start = np.flatnonzero(np.abs(y) > 0.01)[0] / rate
+    assert y_start == pytest.approx(config.AUDIO_LEAD_S, abs=0.02)  # the lead before the word is kept
+    short = audio.postprocess(np.concatenate([np.zeros(int(0.1 * rate)), word]), rate)  # only 0.1 s before
+    assert np.flatnonzero(np.abs(short) > 0.001)[0] / rate == pytest.approx(config.AUDIO_LEAD_S, abs=0.02)
     assert info["peak_db"] <= config.AUDIO_PEAK_DB + 0.1
     assert info["rms_db"] == pytest.approx(config.AUDIO_TARGET_RMS_DB, abs=0.5)  # quiet word: the RMS target wins
     assert audio.postprocess(np.zeros(10), rate).tolist() == [0.0] * 10  # silence stays silence
