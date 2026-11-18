@@ -56,7 +56,7 @@
 - **Kaggle: nothing is running.** The latest outputs of `asl-preprocess` and `asl-augment-0..2` are FEATURES_VERSION 2 — rerun them before training a FEATURES_VERSION 1 model. `asl-src` holds version 1 code.
 - Open: the Learn-mode UI strings (learn_*, error_references) are not reviewed by the user yet (`reports/ui_strings.csv`); mom needs one more success in Learn mode; the recordings `recordings/dad_20261028_*` were signed with the wrong technique (dad is fine in Learn mode now).
 
-- **Armenian voice (2026-11-18):** 125 of 250 words recorded by the team (blocks 01-04, 06); block 05 refused at import (26 pieces for 25 words: listen around 21-23 s, ask for a new take or the words after ~12); block 06 imported but flagged "check" (listen to words 7-12 first in `scripts/review_voice.py`); blocks 07-10 not received. English voice / pyttsx3 removed. Recordings not committed (public repo): the user decides.
+- **Armenian voice (2026-11-18):** 175 of 250 words recorded by the team (blocks 01-04, 06, 09, 10); block 05 refused at import (26 pieces for 25 words) and is being re-recorded; block 06 flagged "check" (listen to words 7-12 first in `scripts/review_voice.py`); blocks 07-08 (participant 4) not received. Block 09 re-recorded by participant 5 (the first take had something said after the list): 25 pieces, agreement 0.65. Lead before every word 0.35 s. Recordings not committed (public repo): the user decides.
 
 ## Ideas for later
 
