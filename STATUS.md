@@ -56,7 +56,7 @@
 - **Kaggle: nothing is running.** The latest outputs of `asl-preprocess` and `asl-augment-0..2` are FEATURES_VERSION 2 — rerun them before training a FEATURES_VERSION 1 model. `asl-src` holds version 1 code.
 - Open: the Learn-mode UI strings (learn_*, error_references) are not reviewed by the user yet (`reports/ui_strings.csv`); mom needs one more success in Learn mode; the recordings `recordings/dad_20261028_*` were signed with the wrong technique (dad is fine in Learn mode now).
 
-- **Armenian voice (2026-11-25): all 250 words recorded by the team.** Flagged "check" in `scripts/review_voice.py`: block 06 (agreement 0.38, words 7-12 first), and the last words of blocks 07 and 08 (scissors, ride: next to the dropped sounds). The final build is copied to `Desktop\SLT-app` (485 MB, for the USB stick). Recordings not committed (public repo): the user decides.
+- **Armenian voice (2026-11-25): all 250 words recorded by the team.** Flagged "check" in `scripts/review_voice.py`: block 06 (agreement 0.38, words 7-12 first), and the last words of blocks 07 and 08 (scissors, ride: next to the dropped sounds). The final build is copied to `Desktop\SLT-app` (485 MB, for the USB stick). Recordings committed and pushed to GitHub on the user's request (2026-11-28).
 
 ## Ideas for later
 
